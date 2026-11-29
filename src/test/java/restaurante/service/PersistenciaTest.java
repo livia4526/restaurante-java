@@ -1,6 +1,6 @@
 /*
  * ARQUIVO: PersistenciaTest.java             PACOTE: restaurante.service (em src/test)
- * RESPONSÁVEL: Pedro Afonso
+ * RESPONSÁVEL: Alice Santos
  *
  * RESPONSABILIDADE:
  * Testar se a Persistencia salva e carrega o arquivo sem perder nada.
