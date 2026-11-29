@@ -1,6 +1,6 @@
 /*
  * ARQUIVO: RestauranteApp.java               PACOTE: restaurante.view
- * RESPONSÁVEL: Lívia Rodrigues
+ * RESPONSÁVEL: Larissa Castro
  *
  * RESPONSABILIDADE:
  * A janela principal do programa. Cria o gerenciador (que carrega o dados.txt)
@@ -40,7 +40,7 @@ public class RestauranteApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        // TODO: seguir o passo a passo do comentário acima
+        // TODO
         stage.setTitle("Sistema de Restaurante 2.0");
         stage.show();
     }
