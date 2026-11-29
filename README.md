@@ -7,12 +7,12 @@ Sistema desktop de gerenciamento de restaurante/lanchonete desenvolvido em **Jav
 
 ## 👥 Integrantes e Responsabilidades
 
-| # | Nome | Módulo(s) |
-|---|------|-----------|
-| 1 | Alice Santos | `Main.java` · `service` (`Persistencia`, `Relatorio`) |
-| 2 | Larissa Castro | `model` (`Prato`, `TamanhoPrato`, `Sobremesa`, `ItemPedido`, `Pedido`, `Mesa`) |
-| 3 | Lívia Rodrigues | `service` (`GerenciadorRestaurante`) · `test` |
-| 4 | Pedro Afonso | `exception` · `view` |
+| # | Nome | Versão 1.0 | Versão 2.0 |
+|---|------|------------|------------|
+| 1 | Alice Santos | `Main.java` · `model` (`ItemCardapio`, `Bebida`) · `service` (`Persistencia`, `Relatorio`) | `view` (`RelatorioView`, `Alertas`) |
+| 2 | Larissa Castro | `model` (`Prato`, `TamanhoPrato`, `Sobremesa`, `ItemPedido`, `Pedido`, `Mesa`) | `view` (`CardapioView`) |
+| 3 | Lívia Rodrigues | `service` (`GerenciadorRestaurante`) · `test` | `view` (`RestauranteApp`, `MesasView`) · `Main.java` · `pom.xml` |
+| 4 | Pedro Afonso | `exception` · `view` (console) | `test` (`PersistenciaTest`) |
 
 ---
 
@@ -60,7 +60,7 @@ A janela principal é dividida em três abas:
 | Aba | O que dá para fazer |
 |-----|---------------------|
 | **Cardápio** | Cadastrar itens (o formulário muda conforme o tipo escolhido), listar com filtro por categoria e remover itens do cardápio |
-| **Mesas** | Abrir mesa, ver mesas livres e ocupadas, adicionar e remover itens, acompanhar subtotal, taxa e total, fechar a conta ou cancelar a mesa |
+| **Mesas** | Mapa das mesas 1 a 10 (verde = livre, vermelho = ocupada); abrir mesa, adicionar e remover itens, acompanhar subtotal, taxa e total, fechar a conta ou cancelar a mesa |
 | **Relatório** | Escolher o dia no calendário e gerar o relatório |
 
 ---
@@ -140,7 +140,7 @@ restaurante-java/
 | **Coleções** | `ArrayList` (cardápio, itens, pedidos, adicionais) e `HashMap` (mesas por número) |
 | **Persistência em arquivo** | `BufferedWriter` e `BufferedReader` com separador `\|` |
 | **Testes com JUnit** | Regras de negócio, relatório e persistência |
-| **Interface gráfica** | JavaFX (`Application`, `Stage`, `TabPane`, `TableView`, `DatePicker`, `Alert`) |
+| **Interface gráfica** | JavaFX (`Application`, `Stage`, `TabPane`, `ListView`, `DatePicker`, `Alert`) |
 
 ---
 

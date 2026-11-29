@@ -7,7 +7,9 @@
  * - Adicionar 2x item A e 1x item B -> subtotal correto.
  * - Adicionar o MESMO item duas vezes soma a quantidade (1 linha só).
  * - Taxa = 10% do subtotal; total = subtotal + taxa.
- * - removerItem existente -> true e o subtotal cai; inexistente -> false.
+ * - removerItem com quantidade: tirar parte, tirar tudo (a linha sai), tirar mais do
+ *   que existe (erro); item inexistente -> false; pedido fechado -> erro.
+ * - isVazio().
  * - fechar(data): isAberto() false e a data guardada.
  * - Não pode adicionar item nem fechar de novo depois de fechado.
  * - getItens() não pode ser modificada de fora.
@@ -85,7 +87,7 @@ class PedidoTest {
         pedido.adicionarItem(coca, 2);
         pedido.adicionarItem(hamburguer, 1);
 
-        boolean removido = pedido.removerItem(1); // código da Coca
+        boolean removido = pedido.removerItem(1, 2); // tira as 2 Cocas (código 1)
 
         assertTrue(removido);
         assertEquals(1, pedido.getItens().size());
@@ -93,11 +95,63 @@ class PedidoTest {
     }
 
     @Test
+    void removerParteDaQuantidadeMantemOItem() {
+        Pedido pedido = new Pedido(1, 5, "Maria");
+        pedido.adicionarItem(coca, 3);
+
+        pedido.removerItem(1, 1); // de 3 Cocas, tira 1
+
+        assertEquals(1, pedido.getItens().size());               // continua uma linha só
+        assertEquals(2, pedido.getItens().get(0).getQuantidade());
+        assertEquals(16.0, pedido.calcularSubtotal(), DELTA);   // 2 x 8
+    }
+
+    @Test
+    void naoPodeRemoverMaisDoQueOPedidoTem() {
+        Pedido pedido = new Pedido(1, 5, "Maria");
+        pedido.adicionarItem(coca, 2);
+
+        try {
+            pedido.removerItem(1, 3);
+            fail("Deveria ter lançado IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // era o esperado
+        }
+        assertEquals(2, pedido.getItens().get(0).getQuantidade()); // nada mudou
+    }
+
+    @Test
+    void naoPodeRemoverItemDePedidoFechado() {
+        Pedido pedido = new Pedido(1, 5, "Maria");
+        pedido.adicionarItem(coca, 1);
+        pedido.fechar(LocalDateTime.of(2026, 10, 5, 20, 30));
+
+        try {
+            pedido.removerItem(1, 1);
+            fail("Deveria ter lançado IllegalStateException");
+        } catch (IllegalStateException e) {
+            // era o esperado
+        }
+    }
+
+    @Test
+    void isVazioIndicaSeOPedidoTemItens() {
+        Pedido pedido = new Pedido(1, 5, "Maria");
+        assertTrue(pedido.isVazio());
+
+        pedido.adicionarItem(coca, 1);
+        assertFalse(pedido.isVazio());
+
+        pedido.removerItem(1, 1);
+        assertTrue(pedido.isVazio());
+    }
+
+    @Test
     void removerItemQueNaoEstaNoPedidoRetornaFalse() {
         Pedido pedido = new Pedido(1, 5, "Maria");
         pedido.adicionarItem(coca, 1);
 
-        assertFalse(pedido.removerItem(99));   // assertFalse: a condição tem que ser false
+        assertFalse(pedido.removerItem(99, 1));   // assertFalse: a condição tem que ser false
         assertEquals(1, pedido.getItens().size());
     }
 

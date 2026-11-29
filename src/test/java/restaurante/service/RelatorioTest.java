@@ -32,6 +32,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import restaurante.model.Adicional;
 import restaurante.model.Bebida;
 import restaurante.model.Pedido;
 import restaurante.model.Prato;
@@ -48,7 +49,7 @@ class RelatorioTest {
 
     private final Bebida coca = new Bebida(1, "Coca-Cola", 6.0, true);                     // 8.00
     private final Prato hamburguer = new Prato(2, "Hambúrguer", 25.0, TamanhoPrato.MEDIO); // 30.00
-    private final Sobremesa pudim = new Sobremesa(3, "Pudim", 8.0, true);                  // 11.00
+    private final Sobremesa pudim = new Sobremesa(3, "Pudim", 8.0, List.of(Adicional.CALDA_CHOCOLATE)); // 11.00
 
     // Monta a lista de pedidos descrita no comentário do topo
     private List<Pedido> criarPedidos() {

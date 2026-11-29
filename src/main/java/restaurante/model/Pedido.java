@@ -48,14 +48,27 @@ public class Pedido {
         itens.add(new ItemPedido(item, quantidade));
     }
 
-    public boolean removerItem(int codigoItem) {
+    // Remove "quantidade" unidades do item. Se a quantidade chegar a zero, a linha sai do pedido.
+    // Devolve false se o item não está no pedido (quem lança a exceção é o Gerenciador).
+    public boolean removerItem(int codigoItem, int quantidade) {
+        if (!aberto) {
+            throw new IllegalStateException("O pedido já está fechado.");
+        }
         for (int i = 0; i < itens.size(); i++) {
-            if (itens.get(i).getItem().getCodigo() == codigoItem) {
-                itens.remove(i);
+            ItemPedido ip = itens.get(i);
+            if (ip.getItem().getCodigo() == codigoItem) {
+                ip.diminuirQuantidade(quantidade);
+                if (ip.getQuantidade() == 0) {
+                    itens.remove(i);
+                }
                 return true;
             }
         }
         return false;
+    }
+
+    public boolean isVazio() {
+        return itens.isEmpty();
     }
 
     public double calcularSubtotal() {

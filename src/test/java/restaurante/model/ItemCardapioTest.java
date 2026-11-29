@@ -5,7 +5,9 @@
  * O QUE TESTA:
  * - Bebida sem gelo = preço base; com gelo = base + 2.
  * - Prato PEQUENO/MEDIO/GRANDE = base + 0 / 5 / 10.
- * - Sobremesa normal = base; especial = base + 3.
+ * - Sobremesa sem adicionais = base; com adicionais = base + soma dos adicionais.
+ * - Adicionais guardados em ordem e protegidos contra alteração; aparecem no toString().
+ * - Item nasce ativo e pode ser desativado ("removido" do cardápio).
  * - getCategoria() de cada subclasse.
  * - Polimorfismo: lista de ItemCardapio com os 3 tipos e a soma de calcularPreco().
  * - Validações do construtor (código, nome vazio, nome com '|', preço negativo),
@@ -14,12 +16,14 @@
  * COMO RODAR: setinha verde ao lado de "class ItemCardapioTest" no IntelliJ,
  * ou "mvn test" no terminal.
  *
- * DEPENDE DE: Bebida, Prato, Sobremesa, TamanhoPrato.
+ * DEPENDE DE: Bebida, Prato, Sobremesa, TamanhoPrato, Adicional.
  */
 package restaurante.model;
 
 // "import static" deixa usar assertEquals(...) direto, sem escrever Assertions.assertEquals(...)
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
@@ -65,15 +69,66 @@ class ItemCardapioTest {
     // ---------------- SOBREMESA ----------------
 
     @Test
-    void sobremesaNormalCustaOPrecoBase() {
-        Sobremesa pudim = new Sobremesa(6, "Pudim", 8.0, false);
+    void sobremesaSemAdicionaisCustaOPrecoBase() {
+        // List.of() = lista vazia (nenhum adicional)
+        Sobremesa pudim = new Sobremesa(6, "Pudim", 8.0, List.of());
         assertEquals(8.0, pudim.calcularPreco(), DELTA);
     }
 
     @Test
-    void sobremesaEspecialSomaTresReais() {
-        Sobremesa pudim = new Sobremesa(7, "Pudim", 8.0, true);
-        assertEquals(11.0, pudim.calcularPreco(), DELTA);
+    void sobremesaSomaOPrecoDosAdicionais() {
+        // 7.00 + calda (3.00) + granulado (1.50) = 11.50
+        Sobremesa sorvete = new Sobremesa(7, "Sorvete", 7.0,
+                List.of(Adicional.CALDA_CHOCOLATE, Adicional.GRANULADO));
+        assertEquals(11.5, sorvete.calcularPreco(), DELTA);
+    }
+
+    @Test
+    void adicionaisFicamNaOrdemDoEnum() {
+        // Escolhidos "fora de ordem", mas guardados na ordem do enum.
+        // É isso que permite comparar duas sobremesas com getAdicionais().equals(...)
+        Sobremesa sorvete = new Sobremesa(7, "Sorvete", 7.0,
+                List.of(Adicional.GRANULADO, Adicional.CALDA_CHOCOLATE));
+        assertEquals(List.of(Adicional.CALDA_CHOCOLATE, Adicional.GRANULADO), sorvete.getAdicionais());
+    }
+
+    @Test
+    void sobremesaMostraOsAdicionaisNoTexto() {
+        Sobremesa sorvete = new Sobremesa(7, "Sorvete", 7.0, List.of(Adicional.MORANGO));
+        assertTrue(sorvete.toString().contains("Morango"));
+    }
+
+    @Test
+    void listaDeAdicionaisNaoPodeSerAlteradaDeFora() {
+        Sobremesa sorvete = new Sobremesa(7, "Sorvete", 7.0, List.of(Adicional.MORANGO));
+        try {
+            sorvete.getAdicionais().add(Adicional.CHANTILLY);
+            fail("Deveria ter lançado UnsupportedOperationException");
+        } catch (UnsupportedOperationException e) {
+            // era o esperado
+        }
+    }
+
+    @Test
+    void listaDeAdicionaisNulaNaoEAceita() {
+        try {
+            new Sobremesa(7, "Sorvete", 7.0, null);
+            fail("Deveria ter lançado IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // era o esperado
+        }
+    }
+
+    // ---------------- ATIVO / DESATIVADO ----------------
+
+    @Test
+    void itemNasceAtivoEPodeSerDesativado() {
+        Bebida suco = new Bebida(1, "Suco", 5.0, false);
+        assertTrue(suco.isAtivo());
+
+        suco.desativar();
+
+        assertFalse(suco.isAtivo());
     }
 
     // ---------------- CATEGORIA E POLIMORFISMO ----------------
@@ -82,7 +137,7 @@ class ItemCardapioTest {
     void cadaTipoInformaSuaCategoria() {
         assertEquals("Bebida", new Bebida(1, "Suco", 5.0, false).getCategoria());
         assertEquals("Prato", new Prato(2, "Lasanha", 30.0, TamanhoPrato.MEDIO).getCategoria());
-        assertEquals("Sobremesa", new Sobremesa(3, "Sorvete", 7.0, false).getCategoria());
+        assertEquals("Sobremesa", new Sobremesa(3, "Sorvete", 7.0, List.of()).getCategoria());
     }
 
     // A lista é de ItemCardapio, mas cada objeto calcula o preço do SEU jeito.
@@ -92,7 +147,7 @@ class ItemCardapioTest {
         List<ItemCardapio> itens = new ArrayList<>();
         itens.add(new Bebida(1, "Coca-Cola", 6.0, true));                  // 8.00
         itens.add(new Prato(2, "Hambúrguer", 25.0, TamanhoPrato.GRANDE));  // 35.00
-        itens.add(new Sobremesa(3, "Pudim", 8.0, true));                   // 11.00
+        itens.add(new Sobremesa(3, "Pudim", 8.0, List.of(Adicional.CALDA_CHOCOLATE))); // 11.00
 
         double soma = 0;
         for (ItemCardapio item : itens) {
@@ -119,7 +174,7 @@ class ItemCardapioTest {
     @Test
     void nomeVazioNaoEAceito() {
         try {
-            new Sobremesa(1, "   ", 8.0, false);
+            new Sobremesa(1, "   ", 8.0, List.of());
             fail("Deveria ter lançado IllegalArgumentException para nome vazio");
         } catch (IllegalArgumentException e) {
             // era o esperado

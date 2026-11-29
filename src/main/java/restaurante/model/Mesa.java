@@ -28,6 +28,7 @@ public class Mesa {
         }
         return null;
     }
+
     public boolean isOcupada() {
         return getPedidoAberto() != null;
     }
@@ -40,6 +41,16 @@ public class Mesa {
             throw new IllegalStateException("A mesa " + numero + " já possui um pedido aberto.");
         }
         pedidos.add(p);
+    }
+
+    // Descarta o pedido aberto (mesa aberta por engano). A mesa fica livre
+    // e o pedido some do histórico, então não entra no relatório.
+    public void cancelarPedidoAberto() {
+        Pedido aberto = getPedidoAberto();
+        if (aberto == null) {
+            throw new IllegalStateException("A mesa " + numero + " não tem pedido aberto para cancelar.");
+        }
+        pedidos.remove(aberto);
     }
 
     public List<Pedido> getPedidos() {

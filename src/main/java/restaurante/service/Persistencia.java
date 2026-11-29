@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import restaurante.model.Adicional;
 import restaurante.model.Bebida;
 import restaurante.model.ItemCardapio;
 import restaurante.model.ItemPedido;
@@ -72,20 +73,35 @@ public class Persistencia {
     }
 
     // Monta a linha de um item. O instanceof descobre se é Bebida, Prato ou Sobremesa.
+    // Formato: ITEM|TIPO|codigo|nome|precoBase|opção|ativo
     private String montarLinhaItem(ItemCardapio item) {
         String base = item.getCodigo() + "|" + item.getNome() + "|"
                 + Double.toString(item.getPrecoBase()); // Double.toString usa ponto: 6.0
+        String ativo = "|" + item.isAtivo(); // último campo: true ou false
 
         if (item instanceof Bebida) {
             Bebida b = (Bebida) item; // cast: trata o item como Bebida
-            return "ITEM|BEBIDA|" + base + "|" + b.isComGelo();
+            return "ITEM|BEBIDA|" + base + "|" + b.isComGelo() + ativo;
         }
         if (item instanceof Prato) {
             Prato p = (Prato) item;
-            return "ITEM|PRATO|" + base + "|" + p.getTamanho().name(); // name() = "MEDIO"
+            return "ITEM|PRATO|" + base + "|" + p.getTamanho().name() + ativo; // name() = "MEDIO"
         }
         Sobremesa s = (Sobremesa) item;
-        return "ITEM|SOBREMESA|" + base + "|" + s.isEspecial();
+        return "ITEM|SOBREMESA|" + base + "|" + montarTextoAdicionais(s.getAdicionais()) + ativo;
+    }
+
+    // Junta os adicionais separados por vírgula: "CALDA_CHOCOLATE,GRANULADO".
+    // Sem adicionais, devolve texto vazio.
+    private String montarTextoAdicionais(List<Adicional> adicionais) {
+        String texto = "";
+        for (int i = 0; i < adicionais.size(); i++) {
+            if (i > 0) {
+                texto += ",";
+            }
+            texto += adicionais.get(i).name(); // name() = "CALDA_CHOCOLATE"
+        }
+        return texto;
     }
 
     private String montarLinhaPedido(Pedido pedido) {
@@ -123,7 +139,7 @@ public class Persistencia {
 
     // Transforma as partes de uma linha ITEM no objeto certo
     private ItemCardapio criarItem(String[] partes) {
-        if (partes.length != 6) {
+        if (partes.length != 7) {
             throw new IllegalArgumentException("quantidade de campos inválida");
         }
 
@@ -131,17 +147,35 @@ public class Persistencia {
         int codigo = Integer.parseInt(partes[2]);
         String nome = partes[3];
         double precoBase = Double.parseDouble(partes[4]);
+        boolean ativo = Boolean.parseBoolean(partes[6]);
 
+        ItemCardapio item;
         if (tipo.equals("BEBIDA")) {
-            return new Bebida(codigo, nome, precoBase, Boolean.parseBoolean(partes[5]));
+            item = new Bebida(codigo, nome, precoBase, Boolean.parseBoolean(partes[5]));
+        } else if (tipo.equals("PRATO")) {
+            item = new Prato(codigo, nome, precoBase, TamanhoPrato.valueOf(partes[5]));
+        } else if (tipo.equals("SOBREMESA")) {
+            item = new Sobremesa(codigo, nome, precoBase, lerAdicionais(partes[5]));
+        } else {
+            throw new IllegalArgumentException("tipo de item desconhecido: " + tipo);
         }
-        if (tipo.equals("PRATO")) {
-            return new Prato(codigo, nome, precoBase, TamanhoPrato.valueOf(partes[5]));
+
+        if (!ativo) {
+            item.desativar();
         }
-        if (tipo.equals("SOBREMESA")) {
-            return new Sobremesa(codigo, nome, precoBase, Boolean.parseBoolean(partes[5]));
+        return item;
+    }
+
+    // Faz o caminho inverso do montarTextoAdicionais: "CALDA_CHOCOLATE,GRANULADO" -> lista
+    private List<Adicional> lerAdicionais(String texto) {
+        List<Adicional> adicionais = new ArrayList<>();
+        if (texto.isEmpty()) {
+            return adicionais; // sobremesa sem adicionais
         }
-        throw new IllegalArgumentException("tipo de item desconhecido: " + tipo);
+        for (String nome : texto.split(",")) {
+            adicionais.add(Adicional.valueOf(nome)); // nome inexistente -> IllegalArgumentException
+        }
+        return adicionais;
     }
 
     // Recebe um mapa código -> item para conseguir "remontar" os itens de cada pedido

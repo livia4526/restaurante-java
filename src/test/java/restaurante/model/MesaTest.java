@@ -9,6 +9,8 @@
  * - Dois pedidos (um fechado, um novo aberto): getPedidos().size() == 2.
  * - Adicionar segundo pedido aberto com a mesa ocupada -> IllegalStateException.
  * - Número de mesa inválido e proteção da lista de pedidos.
+ * - cancelarPedidoAberto(): a mesa fica livre e o pedido sai do histórico;
+ *   sem pedido aberto -> IllegalStateException.
  *
  * DEPENDE DE: Mesa, Pedido.
  */
@@ -109,5 +111,33 @@ class MesaTest {
         mesa.getPedidos().clear(); // apaga só a cópia
 
         assertEquals(1, mesa.getPedidos().size());
+    }
+
+    // Mesa aberta por engano: o pedido aberto é descartado
+    @Test
+    void cancelarPedidoAbertoLiberaAMesaEApagaOPedido() {
+        Mesa mesa = new Mesa(5);
+        Pedido fechado = new Pedido(1, 5, "Maria");
+        mesa.adicionarPedido(fechado);
+        fechado.fechar(LocalDateTime.of(2026, 10, 5, 12, 0));
+        mesa.adicionarPedido(new Pedido(2, 5, "João"));
+
+        mesa.cancelarPedidoAberto();
+
+        assertFalse(mesa.isOcupada());
+        assertEquals(1, mesa.getPedidos().size());          // só o da Maria ficou
+        assertEquals(fechado, mesa.getPedidos().get(0));
+    }
+
+    @Test
+    void naoDaParaCancelarMesaSemPedidoAberto() {
+        Mesa mesa = new Mesa(5);
+
+        try {
+            mesa.cancelarPedidoAberto();
+            fail("Deveria ter lançado IllegalStateException");
+        } catch (IllegalStateException e) {
+            // era o esperado
+        }
     }
 }

@@ -13,11 +13,17 @@
  *   pedido presente em listarPedidosFechados().
  * - Após fechar, abrir a mesma mesa para outro cliente funciona.
  * - listarMesas() em ordem de número.
+ * - Item repetido recusado; mesmo nome com outra opção aceito.
+ * - desativarItem: some da listagem, não pode ser pedido, continua nos pedidos
+ *   antigos e pode ser cadastrado de novo.
+ * - removerItem com quantidade (parte ou tudo).
+ * - Conta vazia -> PedidoVazioException; cancelarMesa libera a mesa e o pedido
+ *   não vai para o relatório.
  *
  * CARDÁPIO USADO (criado pelo método criarGerenciadorComCardapio()):
  *   código 1 - Coca-Cola com gelo  = R$ 8,00
  *   código 2 - Hambúrguer médio    = R$ 30,00
- *   código 3 - Pudim especial      = R$ 11,00
+ *   código 3 - Pudim com calda     = R$ 11,00
  *
  * DEPENDE DE: GerenciadorRestaurante e todo o model/exception.
  */
@@ -25,6 +31,7 @@ package restaurante.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.List;
@@ -34,6 +41,8 @@ import org.junit.jupiter.api.Test;
 import restaurante.exception.ItemNaoEncontradoException;
 import restaurante.exception.MesaOcupadaException;
 import restaurante.exception.MesaVaziaException;
+import restaurante.exception.PedidoVazioException;
+import restaurante.model.Adicional;
 import restaurante.model.Bebida;
 import restaurante.model.ItemCardapio;
 import restaurante.model.Mesa;
@@ -53,7 +62,8 @@ class GerenciadorRestauranteTest {
         GerenciadorRestaurante g = new GerenciadorRestaurante();
         g.cadastrarItem(new Bebida(g.proximoCodigoItem(), "Coca-Cola", 6.0, true));
         g.cadastrarItem(new Prato(g.proximoCodigoItem(), "Hambúrguer", 25.0, TamanhoPrato.MEDIO));
-        g.cadastrarItem(new Sobremesa(g.proximoCodigoItem(), "Pudim", 8.0, true));
+        g.cadastrarItem(new Sobremesa(g.proximoCodigoItem(), "Pudim", 8.0,
+                List.of(Adicional.CALDA_CHOCOLATE)));
         return g;
     }
 
@@ -160,15 +170,16 @@ class GerenciadorRestauranteTest {
         g.adicionarItem(5, 1, 1);
 
         try {
-            g.removerItem(5, 3); // o pudim existe no cardápio, mas não foi pedido
+            g.removerItem(5, 3, 1); // o pudim existe no cardápio, mas não foi pedido
             fail("Deveria ter lançado ItemNaoEncontradoException");
         } catch (ItemNaoEncontradoException e) {
             // era o esperado
         }
     }
 
+    // "throws Exception": fecharConta também declara PedidoVazioException
     @Test
-    void fecharContaDeMesaNaoAbertaLancaExcecao() {
+    void fecharContaDeMesaNaoAbertaLancaExcecao() throws Exception {
         GerenciadorRestaurante g = criarGerenciadorComCardapio();
 
         try {
@@ -228,5 +239,146 @@ class GerenciadorRestauranteTest {
         assertEquals(2, mesas.get(0).getNumero());
         assertEquals(5, mesas.get(1).getNumero());
         assertEquals(7, mesas.get(2).getNumero());
+    }
+
+    // ---------------- ITEM REPETIDO ----------------
+
+    @Test
+    void naoPodeCadastrarItemRepetido() {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+
+        try {
+            // a Coca-Cola com gelo já está no cardápio (código 1); nome e preço diferentes não importam
+            g.cadastrarItem(new Bebida(g.proximoCodigoItem(), "  coca-cola ", 7.0, true));
+            fail("Deveria ter lançado IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // era o esperado
+        }
+        assertEquals(3, g.listarCardapio().size());
+    }
+
+    @Test
+    void mesmoNomeComOutraOpcaoPodeSerCadastrado() {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+
+        g.cadastrarItem(new Bebida(g.proximoCodigoItem(), "Coca-Cola", 6.0, false));               // sem gelo
+        g.cadastrarItem(new Prato(g.proximoCodigoItem(), "Hambúrguer", 25.0, TamanhoPrato.GRANDE)); // outro tamanho
+        g.cadastrarItem(new Sobremesa(g.proximoCodigoItem(), "Pudim", 8.0, List.of()));            // sem adicionais
+
+        assertEquals(6, g.listarCardapio().size());
+    }
+
+    // ---------------- REMOVER DO CARDÁPIO (DESATIVAR) ----------------
+
+    @Test
+    void itemDesativadoSomeDaListagemENaoPodeSerPedido() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.abrirMesa(5, "Maria");
+
+        g.desativarItem(1); // tira a Coca-Cola do cardápio
+
+        assertEquals(2, g.listarCardapio().size());
+        assertEquals(0, g.listarPorCategoria("Bebida").size());
+        try {
+            g.adicionarItem(5, 1, 1);
+            fail("Deveria ter lançado ItemNaoEncontradoException");
+        } catch (ItemNaoEncontradoException e) {
+            // era o esperado
+        }
+    }
+
+    @Test
+    void itemDesativadoContinuaNosPedidosAntigos() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.abrirMesa(5, "Maria");
+        g.adicionarItem(5, 1, 2);      // 2 Cocas = 16
+        g.fecharConta(5);
+
+        g.desativarItem(1);
+
+        Pedido antigo = g.listarPedidosFechados().get(0);
+        assertEquals("Coca-Cola", antigo.getItens().get(0).getItem().getNome());
+        assertEquals(17.6, antigo.calcularTotal(), DELTA); // 16 + 10%: a conta antiga não mudou
+    }
+
+    @Test
+    void itemDesativadoPodeSerCadastradoDeNovo() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.desativarItem(1);
+
+        g.cadastrarItem(new Bebida(g.proximoCodigoItem(), "Coca-Cola", 6.0, true)); // não é mais repetido
+
+        assertEquals(3, g.listarCardapio().size());
+        assertEquals(4, g.listarCardapio().get(2).getCodigo()); // ganha um código novo
+    }
+
+    @Test
+    void desativarItemQueNaoExisteLancaExcecao() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.desativarItem(1);
+
+        try {
+            g.desativarItem(1); // já foi desativado
+            fail("Deveria ter lançado ItemNaoEncontradoException");
+        } catch (ItemNaoEncontradoException e) {
+            // era o esperado
+        }
+    }
+
+    // ---------------- REMOVER PARTE DA QUANTIDADE ----------------
+
+    @Test
+    void removerParteDaQuantidadeDoPedido() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.abrirMesa(5, "Maria");
+        g.adicionarItem(5, 1, 3);   // 3 Cocas
+
+        g.removerItem(5, 1, 1);     // cancela 1
+
+        Pedido pedido = g.consultarPedidoAberto(5);
+        assertEquals(2, pedido.getItens().get(0).getQuantidade());
+        assertEquals(16.0, pedido.calcularSubtotal(), DELTA);
+    }
+
+    // ---------------- CONTA VAZIA E CANCELAR MESA ----------------
+
+    @Test
+    void naoPodeFecharContaSemItens() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.abrirMesa(5, "Maria");
+
+        try {
+            g.fecharConta(5);
+            fail("Deveria ter lançado PedidoVazioException");
+        } catch (PedidoVazioException e) {
+            // era o esperado
+        }
+        assertTrue(g.listarMesas().get(0).isOcupada()); // a mesa continua aberta
+        assertEquals(0, g.listarPedidosFechados().size());
+    }
+
+    @Test
+    void cancelarMesaLiberaAMesaSemIrParaORelatorio() throws Exception {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+        g.abrirMesa(5, "Maria");
+        g.adicionarItem(5, 1, 1);
+
+        g.cancelarMesa(5);
+
+        assertFalse(g.listarMesas().get(0).isOcupada());
+        assertEquals(0, g.listarPedidosFechados().size());
+        assertEquals("João", g.abrirMesa(5, "João").getNomeCliente()); // pode ser aberta de novo
+    }
+
+    @Test
+    void cancelarMesaNaoAbertaLancaExcecao() {
+        GerenciadorRestaurante g = criarGerenciadorComCardapio();
+
+        try {
+            g.cancelarMesa(5);
+            fail("Deveria ter lançado MesaVaziaException");
+        } catch (MesaVaziaException e) {
+            // era o esperado
+        }
     }
 }

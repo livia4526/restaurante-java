@@ -11,6 +11,10 @@ public abstract class ItemCardapio {
     private String nome;
     private double precoBase;
 
+    // Todo item nasce ativo. Ao ser "removido" do cardápio ele é só desativado:
+    // some da listagem, mas continua existindo nos pedidos antigos.
+    private boolean ativo = true;
+
     // CONSTRUTOR: valida os dados antes de guardar.
     // Se algo estiver errado, lança IllegalArgumentException (exceção não verificada).
     public ItemCardapio(int codigo, String nome, double precoBase) {
@@ -45,6 +49,15 @@ public abstract class ItemCardapio {
 
     public double getPrecoBase() {
         return precoBase;
+    }
+
+    public boolean isAtivo() {
+        return ativo;
+    }
+
+    // "Remove" o item do cardápio sem apagá-lo
+    public void desativar() {
+        ativo = false;
     }
 
     // MÉTODOS ABSTRATOS: sem corpo aqui. Cada filha é OBRIGADA a implementar.

@@ -11,15 +11,21 @@ import java.util.Map;
 import restaurante.exception.ItemNaoEncontradoException;
 import restaurante.exception.MesaOcupadaException;
 import restaurante.exception.MesaVaziaException;
+import restaurante.exception.PedidoVazioException;
+import restaurante.model.Bebida;
 import restaurante.model.ItemCardapio;
 import restaurante.model.Mesa;
 import restaurante.model.Pedido;
+import restaurante.model.Prato;
+import restaurante.model.Sobremesa;
 
 public class GerenciadorRestaurante {
 
     // O cardápio é uma lista (ArrayList) e as mesas ficam num
     // HashMap, onde a CHAVE é o número da mesa e o VALOR é o objeto Mesa.
     // Assim dá para achar a mesa 5 direto com mesas.get(5), sem percorrer tudo.
+    // O cardápio guarda TODOS os itens, inclusive os desativados (eles continuam
+    // nos pedidos antigos); as listagens mostram só os ativos.
     private List<ItemCardapio> cardapio = new ArrayList<>();
     private Map<Integer, Mesa> mesas = new HashMap<>();
 
@@ -39,8 +45,8 @@ public class GerenciadorRestaurante {
         this.persistencia = null;
     }
 
-    // Com arquivo: usado pelo Main. Já carrega o que estiver salvo.
-    // "throws IOException" = quem chamar (o Main) é obrigado a tratar o erro.
+    // Com arquivo: usado pela interface. Já carrega o que estiver salvo.
+    // "throws IOException" = quem chamar é obrigado a tratar o erro.
     public GerenciadorRestaurante(Persistencia persistencia) throws IOException {
         if (persistencia == null) {
             throw new IllegalArgumentException("A persistência não pode ser nula.");
@@ -51,8 +57,8 @@ public class GerenciadorRestaurante {
 
     // Lê o arquivo e coloca tudo de volta nas coleções
     private void carregarDados() throws IOException {
-        // 1) Cardápio. Também montamos um mapa código -> item, porque a
-        //    Persistencia precisa dele para remontar os itens de cada pedido.
+        // 1) Cardápio (ativos e desativados). Também montamos um mapa código -> item,
+        //    porque a Persistencia precisa dele para remontar os itens de cada pedido.
         List<ItemCardapio> itensLidos = persistencia.carregarCardapio();
         Map<Integer, ItemCardapio> itensPorCodigo = new HashMap<>();
 
@@ -92,11 +98,16 @@ public class GerenciadorRestaurante {
             throw new IllegalArgumentException("O item não pode ser nulo.");
         }
 
-        // Não pode existir dois itens com o mesmo código
         for (ItemCardapio existente : cardapio) {
+            // Não pode existir dois itens com o mesmo código (nem entre os desativados)
             if (existente.getCodigo() == item.getCodigo()) {
                 throw new IllegalArgumentException(
                         "Já existe um item com o código " + item.getCodigo() + ".");
+            }
+            // Nem dois itens iguais ATIVOS (mesmo tipo, nome e opção)
+            if (existente.isAtivo() && mesmoItem(existente, item)) {
+                throw new IllegalArgumentException("Esse item já está no cardápio: "
+                        + existente + ".");
             }
         }
 
@@ -109,36 +120,51 @@ public class GerenciadorRestaurante {
         salvar();
     }
 
-    // Devolve uma CÓPIA da lista: quem receber não consegue
+    // Devolve uma lista NOVA só com os itens ativos: quem receber não consegue
     // mexer no cardápio verdadeiro sem passar pelo gerenciador
     public List<ItemCardapio> listarCardapio() {
-        return new ArrayList<>(cardapio);
+        List<ItemCardapio> ativos = new ArrayList<>();
+        for (ItemCardapio item : cardapio) {
+            if (item.isAtivo()) {
+                ativos.add(item);
+            }
+        }
+        return ativos;
     }
 
-    // categoria: "Bebida", "Prato" ou "Sobremesa".
+    // categoria: "Bebida", "Prato" ou "Sobremesa". Só itens ativos.
     // POLIMORFISMO: cada item responde getCategoria() do seu jeito.
     public List<ItemCardapio> listarPorCategoria(String categoria) {
         List<ItemCardapio> resultado = new ArrayList<>();
 
         for (ItemCardapio item : cardapio) {
             // equalsIgnoreCase compara o CONTEÚDO, ignorando maiúsculas/minúsculas
-            if (item.getCategoria().equalsIgnoreCase(categoria)) {
+            if (item.isAtivo() && item.getCategoria().equalsIgnoreCase(categoria)) {
                 resultado.add(item);
             }
         }
         return resultado;
     }
 
+    // Busca um item que ainda está no cardápio (ativo)
     public ItemCardapio buscarItem(int codigo) throws ItemNaoEncontradoException {
         for (ItemCardapio item : cardapio) {
-            if (item.getCodigo() == codigo) {
+            if (item.getCodigo() == codigo && item.isAtivo()) {
                 return item;
             }
         }
-        // Se o for terminou sem achar, o item não existe
+        // Se o for terminou sem achar, o item não existe (ou foi removido do cardápio)
         throw new ItemNaoEncontradoException(
                 "Item com código " + codigo + " não encontrado no cardápio.");
     }
+
+    // "Remove" o item do cardápio: ele é desativado, mas continua nos pedidos já feitos
+    public void desativarItem(int codigo) throws ItemNaoEncontradoException {
+        ItemCardapio item = buscarItem(codigo); // lança a exceção se não existir ou já estiver desativado
+        item.desativar();
+        salvar();
+    }
+
 
     // MESAS E PEDIDOS
 
@@ -169,12 +195,13 @@ public class GerenciadorRestaurante {
         salvar();
     }
 
-    public void removerItem(int numeroMesa, int codigoItem)
+    // Remove "quantidade" unidades do item. Se zerar, o item sai do pedido.
+    public void removerItem(int numeroMesa, int codigoItem, int quantidade)
             throws MesaVaziaException, ItemNaoEncontradoException {
         Mesa mesa = obterMesaOcupada(numeroMesa);
 
         // O Pedido devolve false quando o item não está nele
-        boolean removido = mesa.getPedidoAberto().removerItem(codigoItem);
+        boolean removido = mesa.getPedidoAberto().removerItem(codigoItem, quantidade);
         if (!removido) {
             throw new ItemNaoEncontradoException(
                     "O item de código " + codigoItem + " não está no pedido da mesa "
@@ -201,15 +228,28 @@ public class GerenciadorRestaurante {
         return resultado;
     }
 
-    public Pedido fecharConta(int numeroMesa) throws MesaVaziaException {
+    public Pedido fecharConta(int numeroMesa) throws MesaVaziaException, PedidoVazioException {
         Mesa mesa = obterMesaOcupada(numeroMesa);
         Pedido pedido = mesa.getPedidoAberto();
+
+        // Regra: não dá para fechar a conta de um pedido sem itens
+        if (pedido.isVazio()) {
+            throw new PedidoVazioException("Não é possível fechar a conta da mesa " + numeroMesa
+                    + ": o pedido não tem itens. Se a mesa foi aberta por engano, cancele a mesa.");
+        }
 
         // Ao fechar, o pedido deixa de estar aberto e a mesa fica livre sozinha
         pedido.fechar(LocalDateTime.now());
 
         salvar();
         return pedido;
+    }
+
+    // Mesa aberta por engano: descarta o pedido aberto, que não entra no relatório
+    public void cancelarMesa(int numeroMesa) throws MesaVaziaException {
+        Mesa mesa = obterMesaOcupada(numeroMesa);
+        mesa.cancelarPedidoAberto();
+        salvar();
     }
 
     // Junta os pedidos FECHADOS de todas as mesas (usado pelo Relatorio)
@@ -226,10 +266,35 @@ public class GerenciadorRestaurante {
         return fechados;
     }
 
+
     // MÉTODOS AUXILIARES (private: só esta classe usa)
 
+    // Dois itens são "o mesmo" quando têm o mesmo tipo, o mesmo nome
+    // (ignorando maiúsculas e espaços nas pontas) e a mesma opção:
+    // gelo na bebida, tamanho no prato, adicionais na sobremesa.
+    // O preço não entra: duas "Coca-Cola com gelo" com preços diferentes
+    // também seriam repetidas e confundiriam o atendente.
+    private boolean mesmoItem(ItemCardapio a, ItemCardapio b) {
+        if (!a.getCategoria().equals(b.getCategoria())) {
+            return false;
+        }
+        if (!a.getNome().trim().equalsIgnoreCase(b.getNome().trim())) {
+            return false;
+        }
+        if (a instanceof Bebida) {
+            return ((Bebida) a).isComGelo() == ((Bebida) b).isComGelo();
+        }
+        if (a instanceof Prato) {
+            return ((Prato) a).getTamanho() == ((Prato) b).getTamanho();
+        }
+        if (a instanceof Sobremesa) {
+            return ((Sobremesa) a).getAdicionais().equals(((Sobremesa) b).getAdicionais());
+        }
+        return true;
+    }
+
     // Busca a mesa e garante que ela tem um pedido aberto.
-    // Usado em adicionar, remover, consultar e fechar, para não repetir código.
+    // Usado em adicionar, remover, consultar, fechar e cancelar, para não repetir código.
     private Mesa obterMesaOcupada(int numeroMesa) throws MesaVaziaException {
         Mesa mesa = mesas.get(numeroMesa);
 
@@ -260,7 +325,8 @@ public class GerenciadorRestaurante {
             persistencia.salvar(cardapio, mesas.values());
         } catch (IOException e) {
             // Transformamos em RuntimeException (não verificada) para não
-            // obrigar TODOS os métodos acima a declararem "throws IOException"
+            // obrigar TODOS os métodos acima a declararem "throws IOException".
+            // A interface captura e mostra a mensagem ao usuário.
             throw new RuntimeException("Erro ao salvar os dados no arquivo: "
                     + e.getMessage(), e);
         }
