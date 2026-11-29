@@ -9,10 +9,10 @@ Sistema desktop de gerenciamento de restaurante/lanchonete desenvolvido em **Jav
 
 | # | Nome | Versão 1.0 | Versão 2.0 |
 |---|------|------------|------------|
-| 1 | Alice Santos | `Main.java` · `model` (`ItemCardapio`, `Bebida`) · `service` (`Persistencia`, `Relatorio`) | `view` (`RelatorioView`, `Alertas`) |
-| 2 | Larissa Castro | `model` (`Prato`, `TamanhoPrato`, `Sobremesa`, `ItemPedido`, `Pedido`, `Mesa`) | `view` (`CardapioView`) |
-| 3 | Lívia Rodrigues | `service` (`GerenciadorRestaurante`) · `test` | `view` (`RestauranteApp`, `MesasView`) · `Main.java` · `pom.xml` |
-| 4 | Pedro Afonso | `exception` · `view` (console) | `test` (`PersistenciaTest`) |
+| 1 | Alice Santos | `Main.java` · `model` (`ItemCardapio`, `Bebida`) · `service` (`Persistencia`, `Relatorio`) | `view` (`RelatorioView`) · `test` (`PersistenciaTest`) |
+| 2 | Larissa Castro | `model` (`Prato`, `TamanhoPrato`, `Sobremesa`, `ItemPedido`, `Pedido`, `Mesa`) | `view` (`CardapioView`, `RestauranteApp`) |
+| 3 | Lívia Rodrigues | `service` (`GerenciadorRestaurante`) · `test` | Reestruturação da 2.0: `model`, `service`, `exception`, testes, `Main.java`, `pom.xml` e README |
+| 4 | Pedro Afonso | `exception` · `view` (console) | `view` (`MesasView`, `Alertas`) |
 
 ---
 
