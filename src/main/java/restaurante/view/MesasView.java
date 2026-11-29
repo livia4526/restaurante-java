@@ -1,6 +1,6 @@
 /*
  * ARQUIVO: MesasView.java                    PACOTE: restaurante.view
- * RESPONSÁVEL: Lívia Rodrigues
+ * RESPONSÁVEL: Pedro
  *
  * RESPONSABILIDADE:
  * A aba "Mesas": o atendimento. Mapa das mesas 1 a 10, abrir mesa, montar o pedido,
