@@ -1,6 +1,6 @@
 /*
  * ARQUIVO: Alertas.java                      PACOTE: restaurante.view
- * RESPONSÁVEL: Alice Santos
+ * RESPONSÁVEL: Pedro
  *
  * RESPONSABILIDADE:
  * Caixinhas de mensagem usadas por TODAS as telas: erro, informação e confirmação.
