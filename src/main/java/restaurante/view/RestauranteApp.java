@@ -1,46 +1,51 @@
-/*
- * ARQUIVO: RestauranteApp.java               PACOTE: restaurante.view
- * RESPONSÁVEL: Larissa Castro
- *
- * RESPONSABILIDADE:
- * A janela principal do programa. Cria o gerenciador (que carrega o dados.txt)
- * e monta as três abas: Cardápio, Mesas e Relatório.
- *
- * IMPLEMENTAÇÃO:
- * - "extends Application": é assim que o JavaFX sabe que esta classe abre uma janela.
- *   O JavaFX chama o método start(Stage stage) sozinho; o Stage é a janela.
- * - No start:
- *   1) Criar Persistencia persistencia = new Persistencia("dados/dados.txt");
- *   2) Criar GerenciadorRestaurante g = new GerenciadorRestaurante(persistencia);
- *      Esse construtor lança IOException: try/catch -> Alertas.erro("Erro ao carregar
- *      os dados: " + e.getMessage()); Platform.exit(); return;
- *   3) Criar as três telas: new CardapioView(g), new MesasView(g), new RelatorioView(g).
- *   4) TabPane com três Tab: "Cardápio", "Mesas", "Relatório"
- *      (tab.setContent(tela); tab.setClosable(false), senão aparece um X para fechar a aba).
- *   5) Ao trocar de aba, chamar atualizar() da tela escolhida, para um item recém-cadastrado
- *      aparecer na aba Mesas, por exemplo:
- *        abas.getSelectionModel().selectedItemProperty().addListener((obs, antiga, nova) -> { ... });
- *   6) Scene cena = new Scene(abas, 1000, 650); stage.setScene(cena);
- *      stage.setTitle("Sistema de Restaurante 2.0"); stage.show();
- *
- * OBSERVAÇÕES:
- * - Nenhuma regra de negócio aqui: só liga as peças.
- * - O que já está escrito abaixo só abre uma janela vazia, para o programa rodar
- *   enquanto as telas são feitas. Substitua pelo passo a passo acima.
- *
- * DEPENDE DE: Persistencia, GerenciadorRestaurante, CardapioView, MesasView,
- *             RelatorioView, Alertas.
- */
 package restaurante.view;
 
+import java.io.IOException;
+
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.stage.Stage;
+
+import restaurante.service.GerenciadorRestaurante;
+import restaurante.service.Persistencia;
 
 public class RestauranteApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        // TODO
+        GerenciadorRestaurante g;
+        try {
+            g = new GerenciadorRestaurante(new Persistencia("dados/dados.txt"));
+        } catch (IOException e) {
+            Alertas.erro("Erro ao carregar os dados: " + e.getMessage());
+            Platform.exit();
+            return;
+        }
+
+        CardapioView cardapio = new CardapioView(g);
+        MesasView mesas = new MesasView(g);
+        RelatorioView relatorio = new RelatorioView(g);
+
+        Tab abaCardapio = new Tab("Cardápio", cardapio);
+        Tab abaMesas = new Tab("Mesas", mesas);
+        Tab abaRelatorio = new Tab("Relatório", relatorio);
+
+        TabPane abas = new TabPane(abaCardapio, abaMesas, abaRelatorio);
+        abas.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        abas.getSelectionModel().selectedItemProperty().addListener((obs, antiga, nova) -> {
+            if (nova == abaCardapio) {
+                cardapio.atualizar();
+            } else if (nova == abaMesas) {
+                mesas.atualizar();
+            } else if (nova == abaRelatorio) {
+                relatorio.atualizar();
+            }
+        });
+
+        stage.setScene(new Scene(abas, 1000, 650));
         stage.setTitle("Sistema de Restaurante 2.0");
         stage.show();
     }
